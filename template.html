@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Indiana Legal Help Kiosk Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
+      integrity="sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
+      integrity="sha256-YSWCMtmNZNwqex4CEw1nQhvFub2lmU7vcCKP+XVwwXA=" crossorigin="">
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
+        integrity="sha256-Hk4dIpcqOSb0hZjgyvFOP+cEmDXUKKNE/tT542ZbNQg=" crossorigin=""></script>
+<style>
+  :root { --court:#1f4e79; --library:#2e7d32; --other:#b45309; --ink:#1f2933; --muted:#5f6b76; --line:#d8dee4; --bg:#f6f8fa; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); }
+  .wrap { display:flex; height:100vh; }
+  aside { width:340px; max-width:100%; display:flex; flex-direction:column; border-right:1px solid var(--line); background:#fff; }
+  #map { flex:1; min-height:300px; }
+  header { padding:14px 16px 10px; border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .sub { font-size:13px; color:var(--muted); margin:0; }
+  .filters { padding:12px 16px; border-bottom:1px solid var(--line); display:grid; gap:10px; }
+  fieldset { border:0; padding:0; margin:0; }
+  legend, label.lbl { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:6px; display:block; }
+  .types { display:flex; gap:8px; flex-wrap:wrap; }
+  .types label { display:flex; align-items:center; gap:6px; font-size:14px; padding:6px 10px; border:1px solid var(--line); border-radius:999px; cursor:pointer; user-select:none; }
+  .types input { accent-color: var(--ink); }
+  .types svg { width:18px; height:18px; }
+  select, input[type=search] { width:100%; font-size:15px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .row { display:flex; gap:8px; }
+  button { font:inherit; font-size:14px; padding:8px 12px; border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; }
+  button:hover, .types label:hover { background:var(--bg); }
+  .count { font-size:13px; color:var(--muted); padding:8px 16px; border-bottom:1px solid var(--line); }
+  ul.list { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  ul.list li { padding:10px 16px; border-bottom:1px solid var(--line); cursor:pointer; display:flex; gap:10px; }
+  ul.list li:hover, ul.list li:focus { background:var(--bg); outline:none; }
+  ul.list li svg { flex:0 0 22px; width:22px; height:22px; margin-top:2px; }
+  .nm { font-weight:600; font-size:14px; }
+  .ad { font-size:13px; color:var(--muted); }
+  .dist { font-size:12px; color:var(--muted); }
+  .pop h3 { margin:0 0 4px; font-size:15px; }
+  .pop .meta { font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .pop .addr { font-size:13px; margin-bottom:8px; }
+  .pop a.dir { display:inline-block; padding:7px 12px; background:var(--court); color:#fff; border-radius:8px; text-decoration:none; font-size:13px; font-weight:600; }
+  .pin { background:none; border:0; }
+  .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background:rgba(51,65,85,.25); }
+  .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div { background:#334155; color:#fff; font-weight:600; }
+  @media (max-width: 760px) {
+    .wrap { flex-direction:column-reverse; height:auto; }
+    #map { height:55vh; flex:none; }
+    aside { width:100%; border-right:0; border-top:1px solid var(--line); }
+    ul.list { max-height:none; overflow:visible; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside>
+    <header>
+      <h1>Indiana Legal Help Kiosks</h1>
+      <p class="sub">Free legal help kiosks at courts, libraries, and community sites across Indiana.</p>
+    </header>
+    <div class="filters">
+      <fieldset>
+        <legend>Type</legend>
+        <div class="types" id="types"></div>
+      </fieldset>
+      <div>
+        <label class="lbl" for="county">County</label>
+        <select id="county"><option value="">All counties</option></select>
+      </div>
+      <div>
+        <label class="lbl" for="q">Search</label>
+        <input type="search" id="q" placeholder="Name, city, or address">
+      </div>
+      <div class="row">
+        <button type="button" id="near">📍 Closest to me</button>
+        <button type="button" id="reset">Reset view</button>
+      </div>
+    </div>
+    <div class="count" id="count" aria-live="polite"></div>
+    <ul class="list" id="list" aria-label="Kiosk locations"></ul>
+  </aside>
+  <div id="map" role="region" aria-label="Map of kiosk locations"></div>
+</div>
+<script>
+// Data: name, type, county, address, lat, lon. Built from Mark's kiosk list (9-30-2026); coordinates from
+// the U.S. Census geocoder, with OpenStreetMap for a handful it couldn't place. No contact details here.
+const KIOSKS = __DATA__;
+
+const TYPES = {
+  Court:   { color: getCss('--court'),   label: 'Courts',
+             glyph: '<path d="M6 10h12M7 10v6M10 10v6M14 10v6M17 10v6M5 17h14M12 5l7 4H5z" stroke="#fff" stroke-width="1.6" fill="none" stroke-linejoin="round"/>' },
+  Library: { color: getCss('--library'), label: 'Libraries',
+             glyph: '<path d="M6 7c2-1 4-1 6 1 2-2 4-2 6-1v10c-2-1-4-1-6 1-2-2-4-2-6-1z M12 8v10" stroke="#fff" stroke-width="1.5" fill="none" stroke-linejoin="round"/>' },
+  Other:   { color: getCss('--other'),   label: 'Other',
+             glyph: '<circle cx="12" cy="12" r="5" stroke="#fff" stroke-width="1.6" fill="none"/><path d="M12 9.5v3M12 14.3v.3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>' },
+};
+function getCss(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function badge(type, size=24){
+  const t = TYPES[type] || TYPES.Other;
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="${type==='Library'?11:5}" fill="${t.color}"/>${t.glyph}</svg>`;
+}
+function pinIcon(type){
+  const t = TYPES[type] || TYPES.Other;
+  const svg = `<svg viewBox="0 0 32 42" width="32" height="42" aria-hidden="true">
+    <path d="M16 41c-1-4-14-14-14-25a14 14 0 0 1 28 0c0 11-13 21-14 25z" fill="${t.color}" stroke="#fff" stroke-width="2"/>
+    <g transform="translate(4,4)">${t.glyph}</g></svg>`;
+  return L.divIcon({ className:'pin', html:svg, iconSize:[32,42], iconAnchor:[16,41], popupAnchor:[0,-36] });
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dirUrl = k => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(k.address);
+
+const map = L.map('map', { zoomControl:true });
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+
+const items = KIOSKS.map(([name,type,county,address,lat,lon], i) => {
+  const k = { i, name, type, county, address, lat, lon };
+  k.marker = L.marker([lat, lon], { icon: pinIcon(type), title: name, alt: `${type}: ${name}` })
+    .bindPopup(`<div class="pop"><h3>${esc(name)}</h3><div class="meta">${esc(type)} · ${esc(county)} County</div>
+      <div class="addr">${esc(address)}</div><a class="dir" href="${dirUrl(k)}" target="_blank" rel="noopener">Get directions</a></div>`);
+  return k;
+});
+const layer = L.markerClusterGroup({ showCoverageOnHover:false, maxClusterRadius:40, disableClusteringAtZoom:11 }).addTo(map);
+const ALL_BOUNDS = L.latLngBounds(items.map(k => [k.lat, k.lon])).pad(0.05);
+
+// --- filters ---
+const typesEl = document.getElementById('types');
+Object.entries(TYPES).forEach(([key, t]) => {
+  const n = items.filter(k => k.type === key).length;
+  typesEl.insertAdjacentHTML('beforeend',
+    `<label>${badge(key,18)}<input type="checkbox" value="${key}" checked> ${t.label} (${n})</label>`);
+});
+const countyEl = document.getElementById('county');
+[...new Set(items.map(k => k.county))].sort((a,b)=>a.localeCompare(b)).forEach(c => {
+  const n = items.filter(k => k.county === c).length;
+  countyEl.insertAdjacentHTML('beforeend', `<option value="${esc(c)}">${esc(c)} (${n})</option>`);
+});
+const qEl = document.getElementById('q'), listEl = document.getElementById('list'), countEl = document.getElementById('count');
+let here = null;
+
+function km(a, b){ const R=6371, r=Math.PI/180, dLat=(b.lat-a.lat)*r, dLon=(b.lon-a.lon)*r;
+  const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLon/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+
+function render(fit){
+  const types = new Set([...typesEl.querySelectorAll('input:checked')].map(x => x.value));
+  const county = countyEl.value, q = qEl.value.trim().toLowerCase();
+  let shown = items.filter(k => types.has(k.type) && (!county || k.county === county) &&
+    (!q || (k.name + ' ' + k.address + ' ' + k.county).toLowerCase().includes(q)));
+  if (here) shown.forEach(k => k.d = km(here, k)), shown.sort((a,b) => a.d - b.d);
+  else shown.sort((a,b) => a.county.localeCompare(b.county) || a.name.localeCompare(b.name));
+  layer.clearLayers(); shown.forEach(k => layer.addLayer(k.marker));
+  countEl.textContent = `${shown.length} of ${items.length} locations` + (here ? ', closest first' : '');
+  listEl.innerHTML = shown.map(k => `<li tabindex="0" data-i="${k.i}">${badge(k.type,22)}<div>
+      <div class="nm">${esc(k.name)}</div><div class="ad">${esc(k.address)}</div>
+      ${here ? `<div class="dist">${(k.d*0.621371).toFixed(1)} miles away</div>` : ''}</div></li>`).join('');
+  if (fit) { if (shown.length) map.fitBounds(layer.getBounds().pad(0.15), { maxZoom: 14 }); else map.fitBounds(ALL_BOUNDS); }
+}
+function focusKiosk(i){ const k = items[i]; layer.zoomToShowLayer(k.marker, () => k.marker.openPopup()); }
+listEl.addEventListener('click', e => { const li = e.target.closest('li'); if (li) focusKiosk(+li.dataset.i); });
+listEl.addEventListener('keydown', e => { if (e.key === 'Enter') { const li = e.target.closest('li'); if (li) focusKiosk(+li.dataset.i); } });
+typesEl.addEventListener('change', () => render(true));
+countyEl.addEventListener('change', () => render(true));
+let qt; qEl.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => render(true), 300); });
+document.getElementById('reset').addEventListener('click', () => {
+  typesEl.querySelectorAll('input').forEach(x => x.checked = true); countyEl.value = ''; qEl.value = ''; here = null;
+  map.closePopup(); render(false); map.fitBounds(ALL_BOUNDS);
+});
+document.getElementById('near').addEventListener('click', () => {
+  if (!navigator.geolocation) { alertMsg('Your browser can\'t share a location. Try the county filter instead.'); return; }
+  countEl.textContent = 'Finding your location…';
+  navigator.geolocation.getCurrentPosition(p => {
+    here = { lat: p.coords.latitude, lon: p.coords.longitude }; render(false);
+    const li0 = listEl.querySelector('li'); const first = li0 ? items[+li0.dataset.i] : null;
+    if (first) map.fitBounds(L.latLngBounds([[here.lat, here.lon], [first.lat, first.lon]]).pad(0.4), { maxZoom: 13 });
+  }, () => { alertMsg('Location wasn\'t shared. You can still pick your county above.'); render(false); }, { timeout: 10000 });
+});
+function alertMsg(t){ countEl.textContent = t; }
+render(false); map.fitBounds(ALL_BOUNDS);
+</script>
+</body>
+</html>

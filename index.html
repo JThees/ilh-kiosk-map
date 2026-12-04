@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Indiana Legal Help Kiosk Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"
+      integrity="sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"
+      integrity="sha256-YSWCMtmNZNwqex4CEw1nQhvFub2lmU7vcCKP+XVwwXA=" crossorigin="">
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"
+        integrity="sha256-Hk4dIpcqOSb0hZjgyvFOP+cEmDXUKKNE/tT542ZbNQg=" crossorigin=""></script>
+<style>
+  :root { --court:#1f4e79; --library:#2e7d32; --other:#b45309; --ink:#1f2933; --muted:#5f6b76; --line:#d8dee4; --bg:#f6f8fa; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); }
+  .wrap { display:flex; height:100vh; }
+  aside { width:340px; max-width:100%; display:flex; flex-direction:column; border-right:1px solid var(--line); background:#fff; }
+  #map { flex:1; min-height:300px; }
+  header { padding:14px 16px 10px; border-bottom:1px solid var(--line); }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .sub { font-size:13px; color:var(--muted); margin:0; }
+  .filters { padding:12px 16px; border-bottom:1px solid var(--line); display:grid; gap:10px; }
+  fieldset { border:0; padding:0; margin:0; }
+  legend, label.lbl { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin-bottom:6px; display:block; }
+  .types { display:flex; gap:8px; flex-wrap:wrap; }
+  .types label { display:flex; align-items:center; gap:6px; font-size:14px; padding:6px 10px; border:1px solid var(--line); border-radius:999px; cursor:pointer; user-select:none; }
+  .types input { accent-color: var(--ink); }
+  .types svg { width:18px; height:18px; }
+  select, input[type=search] { width:100%; font-size:15px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .row { display:flex; gap:8px; }
+  button { font:inherit; font-size:14px; padding:8px 12px; border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; }
+  button:hover, .types label:hover { background:var(--bg); }
+  .count { font-size:13px; color:var(--muted); padding:8px 16px; border-bottom:1px solid var(--line); }
+  ul.list { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  ul.list li { padding:10px 16px; border-bottom:1px solid var(--line); cursor:pointer; display:flex; gap:10px; }
+  ul.list li:hover, ul.list li:focus { background:var(--bg); outline:none; }
+  ul.list li svg { flex:0 0 22px; width:22px; height:22px; margin-top:2px; }
+  .nm { font-weight:600; font-size:14px; }
+  .ad { font-size:13px; color:var(--muted); }
+  .dist { font-size:12px; color:var(--muted); }
+  .pop h3 { margin:0 0 4px; font-size:15px; }
+  .pop .meta { font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .pop .addr { font-size:13px; margin-bottom:8px; }
+  .pop a.dir { display:inline-block; padding:7px 12px; background:var(--court); color:#fff; border-radius:8px; text-decoration:none; font-size:13px; font-weight:600; }
+  .pin { background:none; border:0; }
+  .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background:rgba(51,65,85,.25); }
+  .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div { background:#334155; color:#fff; font-weight:600; }
+  @media (max-width: 760px) {
+    .wrap { flex-direction:column-reverse; height:auto; }
+    #map { height:55vh; flex:none; }
+    aside { width:100%; border-right:0; border-top:1px solid var(--line); }
+    ul.list { max-height:none; overflow:visible; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside>
+    <header>
+      <h1>Indiana Legal Help Kiosks</h1>
+      <p class="sub">Free legal help kiosks at courts, libraries, and community sites across Indiana.</p>
+    </header>
+    <div class="filters">
+      <fieldset>
+        <legend>Type</legend>
+        <div class="types" id="types"></div>
+      </fieldset>
+      <div>
+        <label class="lbl" for="county">County</label>
+        <select id="county"><option value="">All counties</option></select>
+      </div>
+      <div>
+        <label class="lbl" for="q">Search</label>
+        <input type="search" id="q" placeholder="Name, city, or address">
+      </div>
+      <div class="row">
+        <button type="button" id="near">📍 Closest to me</button>
+        <button type="button" id="reset">Reset view</button>
+      </div>
+    </div>
+    <div class="count" id="count" aria-live="polite"></div>
+    <ul class="list" id="list" aria-label="Kiosk locations"></ul>
+  </aside>
+  <div id="map" role="region" aria-label="Map of kiosk locations"></div>
+</div>
+<script>
+// Data: name, type, county, address, lat, lon. Built from Mark's kiosk list (9-30-2026); coordinates from
+// the U.S. Census geocoder, with OpenStreetMap for a handful it couldn't place. No contact details here.
+const KIOSKS = [["Adams Public Library Systems","Library","Adams","128 S. 3rd Street Decatur IN 46733",40.829271,-84.925177],["Berne Public Library","Library","Adams","166 North Sprunger Street Berne IN 46711",40.658443,-84.951596],["Allen County Superior Court-Family Relations Division","Court","Allen","2929 Wells Street #108 Fort Wayne IN 46808",41.102624,-85.147369],["Allen County Superior Court - Main Courthouse","Court","Allen","715 South Calhoun Street Fort Wayne IN 46802",41.08011,-85.139748],["Allen County Public Library","Library","Allen","900 Library Plaza Ft. Wayne IN 46802",41.077096,-85.143216],["Allen County Public Library-Pontiac Branch","Library","Allen","2215 S. Hanna Street Ft. Wayne IN 46803",41.065193,-85.128356],["Allen County Courthouse Annex","Court","Allen","1 W. Superior Street 2nd Floor Ft Wayne IN 46802",41.082281,-85.140504],["Bartholomew County Public Library","Library","Bartholomew","536 5th Street Columbus IN 47201",39.203603,-85.919301],["United Way Center","Other","Bartholomew","1531 13th Street Suite 1100 Columbus IN 47201",39.211395,-85.908263],["Benton County Public Library","Library","Benton","102 N. Van Buren Avenue Fowler IN 47944",40.617781,-87.319751],["Blackford County Clerks Office","Court","Blackford","110 West Washington Hartford City IN 47348",40.451321,-85.367603],["Boone County Clerk's Office","Court","Boone","212 Courthouse Square, Lebanon, IN 46052",40.048006,-86.468625],["Brown County Public Library","Library","Brown","205 Locust Lane Nashville IN 47448",39.209156,-86.245721],["Delphi Public Library","Library","Carroll","222 East Main Street Delphi IN 46923",40.586761,-86.672152],["Walton & Tipton Township Public Library","Library","Cass","110 N. Main Street Walton IN 46994",40.660278,-86.242575],["Jeffersonville Township Public Library","Library","Clark","211 East Court Jeffersonville IN 47130",38.275126,-85.74091],["Clark County Clerk's Office","Court","Clark","501 East Court Avenue Room 137 Jeffersonville IN 47130",38.276763,-85.737296],["Clay County Clerk's Office","Court","Clay","609 E. National Avenue #213 Brazil IN 47834",39.525089,-87.118874],["Center Township of Clinton County","Court","Clinton","250 Alhambra Avenue Frankfort IN 46041",40.273148,-86.509877],["Clinton County Clerk's Office","Court","Clinton","265 Courthouse Square Frankfort IN 46041",40.281141,-86.511324],["Crawford County Public Library","Library","Crawford","203 Indiana Avenue English IN 47118",38.353093,-86.443173],["REAL Recovery Inc.","Other","Daviess","10 W. Van Trees Street Washington IN 47501",38.657792,-87.175646],["Dearborn County Circuit Court","Court","Dearborn","165 Mary Street Lawrenceburg IN 47025",39.091459,-84.849699],["Greensburg Decatur County Public Library","Library","Decatur","1110 East Main Street Greensburg IN 47240",39.336714,-85.468157],["Garrett Public Library","Library","DeKalb","107 West Houston Street Garrett IN 46738",41.348338,-85.135727],["Muncie Center Township Public Library-Maring Hunt Library","Library","Delaware","2005 South High Street Muncie IN 47302",40.177333,-85.387488],["Muncie Mission - Delaware County Housing Hub","Other","Delaware","318 West 8th Street Muncie IN 47302",40.182015,-85.388846],["Dubois County Circuit Court","Court","Dubois","One Courthouse Square Jasper IN 47546",38.391439,-86.930521],["Jasper Public Library","Library","Dubois","100 3rd Avenue Suite B Jasper IN 47546",38.389391,-86.928567],["Elkhart County Courts","Court","Elkhart","315 South Second Street Elkhart IN 46516",41.684627,-85.973885],["Elkhart Public Library","Library","Elkhart","300 South 2nd Street Elkhart IN 46516",41.684802,-85.973803],["Goshen Public Library","Library","Elkhart","601 South 5th Street Goshen IN 46526",41.578912,-85.832896],["Fayette County Commissioners","Court","Fayette","401 N. Central Avenue Connersville IN 47331",39.640438,-85.140155],["Interlocal CAP-Fayette","Other","Fayette","420 West 24th Street Connersville IN 47331",39.664412,-85.133557],["Floyd County Library","Library","Floyd","180 W Spring St New Albany IN 47150",38.285211,-85.825777],["Fountain Circuit Court","Court","Fountain","301 Fourth Street Covington IN 47932",40.136773,-87.396474],["Franklin County Public Library-Brookville Main","Library","Franklin","919 Main Street Brookville IN 47012",39.424555,-85.012616],["Franklin County Public Library-Laurel Branch","Library","Franklin","200 Clay Street Laurel IN 47024",39.502808,-85.188864],["Fulton County Public Library","Library","Fulton","320 W. 7th Street Rochester IN 46975",41.067284,-86.219235],["Gibson County Circuit Court","Court","Gibson","101 N. Main Street Princeton IN 47670",38.355309,-87.5676],["Fairmount Public Library","Library","Grant","217 South Main Street Fairmount IN 46928",40.414574,-85.650582],["Marion Public Library","Library","Grant","600 South Washington Marion IN 46953",40.555975,-85.659869],["Greene-Bloomfield Public Library","Library","Greene","125 S. Franklin Street Bloomfield IN 47424",39.025613,-86.938415],["Hamilton East Public Library","Library","Hamilton","5 Municipal Dr Fishers IN 46038",39.95826,-86.017257],["Hamilton County Court Self-Service Center","Court","Hamilton","1 Hamilton County Square Room 303 Noblesville IN 46060",40.045663,-86.014788],["Westfield Washington Public Library","Library","Hamilton","333 West Hoover Street Westfield IN 46074",40.049972,-86.131001],["Hancock County Court","Court","Hancock","9 East Main Street Room 302 Greenfield IN 46140",39.785166,-85.769173],["Harrison County Circuit Court","Court","Harrison","300 N. Capitol Ave. Corydon IN 47112",38.211855,-86.126247],["Hendricks County Courthouse","Court","Hendricks","51 West Main St. Suite 101 Danville IN 46122",39.760327,-86.524471],["Family Promise of Hendricks County","Other","Hendricks","238 N. Vine Street Plainfield IN 46168",39.70547,-86.402724],["Interlocal Community Action Program - Henry County","Other","Henry","615 St. Rd. 38 West New Castle IN 47362",39.931565,-85.395273],["Howard County Circuit Court","Court","Howard","104 N. Buckeye Street Kokomo IN 46901",40.486555,-86.13236],["Kokomo-Howard County Public Library","Library","Howard","1755 E. Center Road Kokomo IN 46902",40.433663,-86.096098],["Huntington County Clerk's Office","Court","Huntington","201 N. Jefferson Street #202 Huntington IN 46750",40.880709,-85.493713],["Jackson County Public Library","Library","Jackson","303 West Second Street Seymour IN 47274",38.958744,-85.891892],["Jackson County Superior Court #2","Court","Jackson","109 South Sugar Street Ste. 120 Brownstown IN 47220",38.878584,-86.040604],["Jasper County Public Library","Library","Jasper","208 W. Susan Street Rensselaer IN 47978",40.938471,-87.154235],["Jay County Circuit Court","Court","Jay","121 N. Court Street Portland IN 47371",40.433588,-84.978361],["River Valley Resources","Other","Jefferson","100 East Second Street Madison IN 47250",38.735024,-85.380192],["Jennings County Circuit Court","Court","Jennings","24 North Pike Street Vernon IN 47282",38.985341,-85.609229],["Jennings County Public Library","Library","Jennings","2375 N State Hwy 3 North Vernon IN 47265",39.019441,-85.640111],["Johnson County Public Library","Library","Johnson","401 South State Street Franklin IN 46131",39.475481,-86.046378],["Johnson County WIC Office","Other","Johnson","600 Ironwood Drive Suite I Franklin IN 46131",39.47368,-86.062563],["Edinburgh Wright-Hageman Public Library","Library","Johnson","119 West Main Cross Street Edinburgh IN 46124",39.354231,-85.967247],["Knox County Superior Court #1","Court","Knox","111 North Seventh Street 2nd Fl Vincennes IN 47591",38.676606,-87.527493],["Bicknell-Vigo Township Public Library","Library","Knox","201 West 2nd Street Bicknell IN 47512",38.772867,-87.308134],["Syracuse-Turkey Creek Township Public Library","Library","Kosciusko","115 East Main Street Syracuse IN 46567",41.427811,-85.752497],["Warsaw Housing Authority","Other","Kosciusko","301 North Higbee Street Milford IN 46542",41.412462,-85.850392],["LaGrange County Public Library","Library","LaGrange","203 West Spring Street LaGrange IN 46761",41.643899,-85.419344],["Lake County Circuit Court","Court","Lake","2293 North Main Street Crown Point IN 46307",41.434582,-87.364786],["Gary Public Library","Library","Lake","220 West 5th Ave. Gary IN 46402",41.602107,-87.339939],["Lake County Superior Court Civil Division 3","Court","Lake","15 West Fourth Avenue Room 3 Gary IN 46402",41.603805,-87.338381],["East Chicago Public Library","Library","Lake","2401 East Columbus Drive East Chicago IN 46312",41.638409,-87.442507],["Lake County - Hammond Court","Court","Lake","232 Russell Street Hammond IN 46320",41.616766,-87.521216],["Lake Co. - Lorenzo Arredondo Justice Center - East Chicago","Court","Lake","3711 Main St, East Chicago, IN 46312",41.645961,-87.444901],["La Porte County Courthouse","Court","LaPorte","813 Lincolnway LaPorte IN 46350",41.611136,-86.721571],["LaPorte County Superior Court #4","Court","LaPorte","300 Washington Street Michigan City IN 46360",41.718969,-86.904266],["Bedford Public Library","Library","Lawrence","1323 K Street Bedford IN 47421",38.863887,-86.485755],["North Madison County Public Library System","Library","Madison","1600 North Main Street Elwood IN 46036",40.277044,-85.840043],["Anderson Public Library","Library","Madison","111 East 12th Street Anderson IN 46016",40.104079,-85.677968],["Lawrence Township Small Claims Court (Marion County)","Court","Marion","4455 McCoy Street Indianapolis IN 46220",39.83863,-86.024961],["Indianapolis Legal Aid Society","Court","Marion","615 N. Alabama St. #122 Indianapolis IN 46204",39.77561,-86.152252],["Center Township Small Claims Court (Marion County)","Court","Marion","300 E. Fall Creek Parkway Ste. 130 Indianapolis IN 46205",39.805298,-86.151842],["Indianapolis Marion County Public Library","Library","Marion","40 East St. Clair Street Indianapolis IN 46204",39.778039,-86.156934],["Warren Township Small Claims Court (Marion County)","Court","Marion","501 N. Post Road Suite C Indianapolis IN 46219",39.778138,-86.009213],["Washington Township Small Claims Court (Marion County)","Court","Marion","5302 N. Keystone Ave Suite E Indianapolis IN 46220",39.849771,-86.122141],["Wayne Township Small Claims Court (Marion County)","Court","Marion","5401 W. Washington St Indianapolis IN 46241",39.752112,-86.252393],["Perry Township Small Claims Court","Court","Marion","4925 S. Shelby Street #100 Indianapolis IN 46227",39.694392,-86.139184],["Eskenazi Health - 38th Street Health Center","Other","Marion","38th Street Health Center 5515 West 38th Street Indianapolis IN 46254",39.823642,-86.256712],["Pike Township Small Claims Court (Marion County)","Court","Marion","5665 Lafayette Road Suite B Indianapolis IN 46254",39.854466,-86.26237],["Damien Center","Other","Marion","26 N. Arsenal Ave. Indianapolis IN 46201",39.767755,-86.133502],["Eskenazi Health","Other","Marion","720 Eskenazi Avenue Indianapolis IN 46202",39.778116,-86.182952],["Marshall County Clerk's Office","Court","Marshall","211 West Madison Street Plymouth IN 46563",41.344276,-86.311069],["Loogootee Public Library","Library","Martin","504 Park Street Loogootee IN 47553",38.672053,-86.918877],["Miami County Clerk's Office","Court","Miami","25 North Broadway Room 208 Peru IN 46970",40.754191,-86.069345],["Monroe County Circuit Court in Monroe County Justice Building","Court","Monroe","301 N. College Avenue Bloomington IN 47404",39.168618,-86.53493],["Monroe County Public Library","Library","Monroe","303 E. Kirkwood Avenue Bloomington IN 47408",39.166613,-86.53098],["Montgomery County Superior Court # 2","Court","Montgomery","100 East Main Street Crawfordsville IN 47933",40.04178,-86.901332],["Mooresville Public Library","Library","Morgan","220 West Harrison Street Mooresville IN 46158",39.611782,-86.380382],["Morgan County Public Library","Library","Morgan","110 South Jefferson Street Martinsville IN 46151",39.425832,-86.427343],["Newton County Clerk's Office","Court","Newton","201 N. Third Street Kentland IN 47951",40.769169,-87.445088],["Noble County Public Library","Library","Noble","813 East Main Street Albion IN 46701",41.395981,-85.413874],["Ohio County Circuit Court","Court","Ohio","413 Main Street Rising Sun IN 47040",38.950221,-84.856059],["Paoli Public Library","Library","Orange","100 West Water Street Paoli IN 47454",38.555118,-86.468522],["Owen County Public Library","Library","Owen","10 South Montgomery Street Spencer IN 47460",39.28589,-86.763647],["Parke County Circuit Court","Court","Parke","116 West High Street Room 201 Rockville IN 47872",39.761558,-87.227994],["Perry County Circuit Court","Court","Perry","2219 Payne Street Tell City IN 47586",37.962726,-86.750802],["Pike County Public Library","Library","Pike","1008 East Maple Street Petersburg IN 47567",38.490051,-87.275015],["Porter County Clerk's Office","Court","Porter","16 E. Lincolnway Suite 209 Valparaiso IN 46383",41.467771,-87.060742],["Posey County Clerk's Office","Court","Posey","300 Main Street Room 115 Mt. Vernon IN 47620",37.931317,-87.895164],["Pulaski County Circuit Court - Justice Center","Court","Pulaski","110 East Meridian Suite 225 Winamac IN 46996",41.050253,-86.603152],["Putnam County Public Library","Library","Putnam","103 East Poplar Street Greencastle IN 46135",39.642589,-86.863392],["Randolph County Clerk's Office","Court","Randolph","100 South Main Street Room 201 Winchester IN 47394",40.172492,-84.981402],["Batesville Public Library","Library","Ripley","131 N. Walnut Street Batesville IN 47006",39.300109,-85.222552],["Interlocal CAP-Rush","Other","Rush","1850 N Main Street Suite F Rushville IN 46173",39.629213,-85.445001],["Scott County Circuit Court","Court","Scott","1 East McClain Avenue #212 Scottsburg IN 47170",38.68571,-85.770358],["Shelby Superior Court 2","Court","Shelby","407 Harrison Street Shelbyville IN 46176",39.521463,-85.777082],["Shelby County Public Library","Library","Shelby","57 West Broadway Shelbyville IN 46176",39.52289,-85.778562],["Spencer County Circuit Court","Court","Spencer","200 Main Street Rockport IN 47635",37.883074,-87.046198],["St. Joseph County Court - Mishawaka","Court","St. Joseph","219 Lincolnway West Mishawaka IN 46544",41.661043,-86.182282],["Charles Black Community Center-City of South Bend","Other","St. Joseph","3419 W Washington St South Bend IN 46619",41.675633,-86.296255],["One Roof Southeast - United Way of St. Joseph County","Other","St. Joseph","405 E Dubail Ave South Bend IN 46613",41.656958,-86.245158],["St. Joseph County Superior Court","Court","St. Joseph","101 South Main Street South Bend IN 46601",41.676304,-86.25206],["Starke County Clerk's Office","Court","Starke","53 East Washington Street Knox IN 46534",41.298424,-86.622306],["Carnegie Library of Steuben County","Library","Steuben","322 S. Wayne St. Angola IN 46703",41.63282,-84.999302],["Sullivan County Public Library","Library","Sullivan","100 Crowder Street Sullivan IN 47882",39.093637,-87.411519],["Switzerland County Circuit Court","Court","Switzerland","212 West Main Street Vevay IN 47043",38.746975,-85.068279],["Tippecanoe County Court House","Court","Tippecanoe","301 Main Street Lafayette IN 47901",40.419056,-86.894185],["Lafayette Urban Ministrty","Other","Tippecanoe","420 N. 4th Street Lafayette IN 47901",40.421144,-86.89317],["Tipton County Courthouse/Circuit Court","Court","Tipton","101 E. Jefferson St. 3rd Floor Tipton IN 46072",40.282191,-86.041138],["Union County Court","Court","Union","26 West Union Street Liberty IN 47353",39.635362,-84.930058],["Central - Evansville Vanderburgh Public Library","Library","Vanderburgh","200 S.E. Martin Luther King Jr. Blvd Evansville IN 47713",37.971484,-87.566422],["West - Evansville Vanderburgh Public Library","Library","Vanderburgh","2000 West Franklin Evansville IN 47712",37.980389,-87.594145],["William H. Miller Law Library","Other","Vanderburgh","825 Sycamore Street Suite 207 Evansville IN 47708",37.974682,-87.567179],["Clinton Public Library","Library","Vermillion","313 S 4th St, Clinton, IN 47842",39.658129,-87.401154],["Vermillion County Clerk's Office","Court","Vermillion","255 South Main Street Newport IN 47966",39.884568,-87.408643],["Vigo County Public Library","Library","Vigo","1 Library Square Terre Haute IN 47807",39.463401,-87.408581],["Thrive West Central","Other","Vigo","2800 Poplar Street Ste. 9A Terre Haute IN 47803",39.462988,-87.376018],["Wabash Carnegie Public Library","Library","Wabash","188 W. Hill Street Wabash IN 46992",40.798586,-85.82416],["North Manchester Public Library","Library","Wabash","405 North Market Street North Manchester IN 46962",41.003063,-85.770186],["Williamsport Washington Township Public Library","Library","Warren","28 East Second Street Williamsport IN 47993",40.288336,-87.293637],["Warrick County Circuit Court","Court","Warrick","1 County Square #260 Boonville IN 47601",38.04956,-87.274945],["Newburgh Chandler Public Library","Library","Warrick","4111 Lake Shore Drive Newburgh IN 47630",37.974918,-87.40587],["Washington County Clerk's Office","Court","Washington","801 South Jackson Street Suite 102 Salem IN 47167",38.597469,-86.092268],["Wayne County Superior Court #3","Court","Wayne","301 East Main Street Richmond IN 47374",39.829023,-84.897511],["Cambridge City Public Library","Library","Wayne","600 West Main Street Cambridge City IN 47327",39.812179,-85.180882],["Wells County Public Library","Library","Wells","200 West Washington Street Bluffton IN 46714",40.738652,-85.172846],["White County Government","Court","White","110 N. Main Street Monticello, IN 47960",40.745106,-86.761997],["Peabody Public Library","Library","Whitley","1160 IN-205, Columbia City, IN 46725",41.158525,-85.468527],["Meals on Wheels Building (Sol Center), front entryway","Other","Marion","708 E Michigan St, Indianapolis, IN 46202",39.773859,-86.145511]];
+
+const TYPES = {
+  Court:   { color: getCss('--court'),   label: 'Courts',
+             glyph: '<path d="M6 10h12M7 10v6M10 10v6M14 10v6M17 10v6M5 17h14M12 5l7 4H5z" stroke="#fff" stroke-width="1.6" fill="none" stroke-linejoin="round"/>' },
+  Library: { color: getCss('--library'), label: 'Libraries',
+             glyph: '<path d="M6 7c2-1 4-1 6 1 2-2 4-2 6-1v10c-2-1-4-1-6 1-2-2-4-2-6-1z M12 8v10" stroke="#fff" stroke-width="1.5" fill="none" stroke-linejoin="round"/>' },
+  Other:   { color: getCss('--other'),   label: 'Other',
+             glyph: '<circle cx="12" cy="12" r="5" stroke="#fff" stroke-width="1.6" fill="none"/><path d="M12 9.5v3M12 14.3v.3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>' },
+};
+function getCss(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function badge(type, size=24){
+  const t = TYPES[type] || TYPES.Other;
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="${type==='Library'?11:5}" fill="${t.color}"/>${t.glyph}</svg>`;
+}
+function pinIcon(type){
+  const t = TYPES[type] || TYPES.Other;
+  const svg = `<svg viewBox="0 0 32 42" width="32" height="42" aria-hidden="true">
+    <path d="M16 41c-1-4-14-14-14-25a14 14 0 0 1 28 0c0 11-13 21-14 25z" fill="${t.color}" stroke="#fff" stroke-width="2"/>
+    <g transform="translate(4,4)">${t.glyph}</g></svg>`;
+  return L.divIcon({ className:'pin', html:svg, iconSize:[32,42], iconAnchor:[16,41], popupAnchor:[0,-36] });
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dirUrl = k => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(k.address);
+
+const map = L.map('map', { zoomControl:true });
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+
+const items = KIOSKS.map(([name,type,county,address,lat,lon], i) => {
+  const k = { i, name, type, county, address, lat, lon };
+  k.marker = L.marker([lat, lon], { icon: pinIcon(type), title: name, alt: `${type}: ${name}` })
+    .bindPopup(`<div class="pop"><h3>${esc(name)}</h3><div class="meta">${esc(type)} · ${esc(county)} County</div>
+      <div class="addr">${esc(address)}</div><a class="dir" href="${dirUrl(k)}" target="_blank" rel="noopener">Get directions</a></div>`);
+  return k;
+});
+const layer = L.markerClusterGroup({ showCoverageOnHover:false, maxClusterRadius:40, disableClusteringAtZoom:11 }).addTo(map);
+const ALL_BOUNDS = L.latLngBounds(items.map(k => [k.lat, k.lon])).pad(0.05);
+
+// --- filters ---
+const typesEl = document.getElementById('types');
+Object.entries(TYPES).forEach(([key, t]) => {
+  const n = items.filter(k => k.type === key).length;
+  typesEl.insertAdjacentHTML('beforeend',
+    `<label>${badge(key,18)}<input type="checkbox" value="${key}" checked> ${t.label} (${n})</label>`);
+});
+const countyEl = document.getElementById('county');
+[...new Set(items.map(k => k.county))].sort((a,b)=>a.localeCompare(b)).forEach(c => {
+  const n = items.filter(k => k.county === c).length;
+  countyEl.insertAdjacentHTML('beforeend', `<option value="${esc(c)}">${esc(c)} (${n})</option>`);
+});
+const qEl = document.getElementById('q'), listEl = document.getElementById('list'), countEl = document.getElementById('count');
+let here = null;
+
+function km(a, b){ const R=6371, r=Math.PI/180, dLat=(b.lat-a.lat)*r, dLon=(b.lon-a.lon)*r;
+  const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLon/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+
+function render(fit){
+  const types = new Set([...typesEl.querySelectorAll('input:checked')].map(x => x.value));
+  const county = countyEl.value, q = qEl.value.trim().toLowerCase();
+  let shown = items.filter(k => types.has(k.type) && (!county || k.county === county) &&
+    (!q || (k.name + ' ' + k.address + ' ' + k.county).toLowerCase().includes(q)));
+  if (here) shown.forEach(k => k.d = km(here, k)), shown.sort((a,b) => a.d - b.d);
+  else shown.sort((a,b) => a.county.localeCompare(b.county) || a.name.localeCompare(b.name));
+  layer.clearLayers(); shown.forEach(k => layer.addLayer(k.marker));
+  countEl.textContent = `${shown.length} of ${items.length} locations` + (here ? ', closest first' : '');
+  listEl.innerHTML = shown.map(k => `<li tabindex="0" data-i="${k.i}">${badge(k.type,22)}<div>
+      <div class="nm">${esc(k.name)}</div><div class="ad">${esc(k.address)}</div>
+      ${here ? `<div class="dist">${(k.d*0.621371).toFixed(1)} miles away</div>` : ''}</div></li>`).join('');
+  if (fit) { if (shown.length) map.fitBounds(layer.getBounds().pad(0.15), { maxZoom: 14 }); else map.fitBounds(ALL_BOUNDS); }
+}
+function focusKiosk(i){ const k = items[i]; layer.zoomToShowLayer(k.marker, () => k.marker.openPopup()); }
+listEl.addEventListener('click', e => { const li = e.target.closest('li'); if (li) focusKiosk(+li.dataset.i); });
+listEl.addEventListener('keydown', e => { if (e.key === 'Enter') { const li = e.target.closest('li'); if (li) focusKiosk(+li.dataset.i); } });
+typesEl.addEventListener('change', () => render(true));
+countyEl.addEventListener('change', () => render(true));
+let qt; qEl.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => render(true), 300); });
+document.getElementById('reset').addEventListener('click', () => {
+  typesEl.querySelectorAll('input').forEach(x => x.checked = true); countyEl.value = ''; qEl.value = ''; here = null;
+  map.closePopup(); render(false); map.fitBounds(ALL_BOUNDS);
+});
+document.getElementById('near').addEventListener('click', () => {
+  if (!navigator.geolocation) { alertMsg('Your browser can\'t share a location. Try the county filter instead.'); return; }
+  countEl.textContent = 'Finding your location…';
+  navigator.geolocation.getCurrentPosition(p => {
+    here = { lat: p.coords.latitude, lon: p.coords.longitude }; render(false);
+    const li0 = listEl.querySelector('li'); const first = li0 ? items[+li0.dataset.i] : null;
+    if (first) map.fitBounds(L.latLngBounds([[here.lat, here.lon], [first.lat, first.lon]]).pad(0.4), { maxZoom: 13 });
+  }, () => { alertMsg('Location wasn\'t shared. You can still pick your county above.'); render(false); }, { timeout: 10000 });
+});
+function alertMsg(t){ countEl.textContent = t; }
+render(false); map.fitBounds(ALL_BOUNDS);
+</script>
+</body>
+</html>
